@@ -1,10 +1,10 @@
 {% extends 'index.html' %}
-{% block title %}MOOD Music Recommender - Dashboard{% endblock %}
+{% block title %}MOODIFY - Dashboard{% endblock %}
 
 {% block content %}
 <div class="dashboard-panel">
     <header>
-        <h2 class="dashboard-title">MOOD Music Recommender Dashboard</h2>
+        <h2 class="dashboard-title">MOODIFY - Dashboard</h2>
         <div>
             <span class="dashboard-user">User: <b>{{ username }}</b></span>
             <button id="registerFaceBtn"
@@ -40,199 +40,47 @@
                 Spotify Player
             </h3>
 
-            <div id="spotifyEmbedWrapper" class="spotify-embed-wrapper"
-                style="border-radius: 12px; overflow: hidden; background: #282828; margin-bottom: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); min-height: 152px;">
-                <iframe id="spotifyFrame"
-                    src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0"
-                    width="100%" height="152" frameborder="0" allowtransparency="true"
-                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"
-                    style="border-radius: 12px; border: 0; display: block;"></iframe>
-            </div>
+            <div id="fullPlayerCard"
+                style="background: #282828; padding: 18px; border-radius: 14px; margin-bottom: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+                <div style="display: flex; align-items: center; gap: 14px; text-align: left; margin-bottom: 14px;">
+                    <img id="dashCoverArt" src="https://via.placeholder.com/64?text=Music"
+                        style="width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: #181818;"
+                        alt="Cover Art">
+                    <div style="flex: 1; overflow: hidden;">
+                        <div id="playerTitle"
+                            style="font-size: 1.05rem; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            Recommended Track</div>
+                        <div id="playerArtist" style="font-size: 0.85rem; color: #b3b3b3;">Scan your face to stream full
+                            track</div>
+                        <span
+                            style="font-size: 0.7rem; background: #1DB954; color: #000; padding: 2px 8px; border-radius: 10px; font-weight: bold; margin-top: 4px; display: inline-block;">
+                            Full HD Stream</span>
+                    </div>
+                </div>
 
-            <div class="track-info" style="margin-top: 10px;">
-                <p class="track-title" id="playerTitle" style="font-size: 1.1rem; color: #fff; margin-bottom: 4px;">
-                    Recommended Track</p>
-                <p class="track-artist" id="playerArtist"
-                    style="font-size: 0.85rem; color: #b3b3b3; margin-bottom: 12px;">Scan your face to load a
-                    personalized track</p>
-            </div>
+                <div style="margin-bottom: 14px;">
+                    <div style="height: 5px; background: #404040; border-radius: 3px; overflow: hidden;">
+                        <div id="dashProgressBar"
+                            style="width: 0%; height: 100%; background: #1DB954; transition: width 0.3s linear;"></div>
+                    </div>
+                </div>
 
-            <div class="controls"
-                style="margin-top: 15px; display: flex; justify-content: space-around; align-items: center;">
-                <button id="playTrackApiBtn" class="btn"
-                    style="padding: 10px 18px; font-size: 0.9rem; border-radius: 20px; background: #1DB954;">
-                    ▶ Play on Spotify Device
-                </button>
+                <div style="display: flex; justify-content: center; align-items: center; gap: 15px;">
+                    <button id="dashPrevBtn"
+                        style="background: none; border: none; color: #fff; font-size: 1.3rem; cursor: pointer;">⏮</button>
+                    <button id="playTrackApiBtn" class="btn"
+                        style="padding: 10px 22px; font-size: 0.95rem; font-weight: bold; border-radius: 20px; background: #1DB954; color: #000; border: none; cursor: pointer;">
+                        Stream Track
+                    </button>
+                    <button id="dashNextBtn"
+                        style="background: none; border: none; color: #fff; font-size: 1.3rem; cursor: pointer;">⏭</button>
+                </div>
             </div>
         </div>
     </div>
 </div>
 <canvas id="canvas" class="hidden-canvas" width="640" height="480"></canvas>
 
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const video = document.getElementById('webcam');
-        const canvas = document.getElementById('canvas');
-        const snapBtn = document.getElementById('snap');
-        const registerFaceBtn = document.getElementById('registerFaceBtn');
-        const moodBadge = document.getElementById('moodBadge');
-        const moodWord = document.getElementById('moodWord');
-        const webcamContainer = document.getElementById('webcamContainer');
-        const playerTitle = document.getElementById('playerTitle');
-        const playerArtist = document.getElementById('playerArtist');
-        const spotifyFrame = document.getElementById('spotifyFrame');
-        const playTrackApiBtn = document.getElementById('playTrackApiBtn');
-
-        let currentTrackId = null;
-
-        const MOOD_COLORS = {
-            happy: '#ffb703',
-            energetic: '#fb8500',
-            sad: '#2a9d8f',
-            chill: '#1DB954'
-        };
-
-        // Initialize WebRTC Webcam
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            const constraints = {
-                video: {
-                    facingMode: 'user',
-                    width: { ideal: 640 },
-                    height: { ideal: 480 }
-                }
-            };
-            navigator.mediaDevices.getUserMedia(constraints)
-                .then(stream => {
-                    video.srcObject = stream;
-                })
-                .catch(err => {
-                    console.error("Webcam error:", err);
-                    webcamContainer.innerHTML = '<div class="webcam-error" style="padding: 15px; color: #ff5555; text-align: center;">Camera access denied or unavailable.<br><small>Note: Mobile browsers block camera access on HTTP IP addresses.</small></div>';
-                });
-        } else {
-            webcamContainer.innerHTML = '<div class="webcam-error" style="padding: 15px; color: #ff5555; text-align: center;">Camera access requires a Secure Context (HTTPS) on mobile devices.<br><small>Mobile browsers disable camera access on non-localhost HTTP addresses.</small></div>';
-        }
-
-        function captureFrame() {
-            const context = canvas.getContext('2d');
-            canvas.width = video.videoWidth || 640;
-            canvas.height = video.videoHeight || 480;
-            context.drawImage(video, 0, 0, canvas.width, canvas.height);
-            return canvas.toDataURL('image/jpeg', 0.85);
-        }
-
-        // Handle Mood Scanning
-        snapBtn.addEventListener('click', async () => {
-            if (!video.srcObject) {
-                alert("Webcam is not active.");
-                return;
-            }
-
-            webcamContainer.classList.add('scanning');
-            snapBtn.disabled = true;
-            snapBtn.innerText = "Analyzing Face...";
-
-            try {
-                const imageData = captureFrame();
-                const response = await fetch('/api/detect-mood', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ image: imageData })
-                });
-
-                const data = await response.json();
-
-                if (response.ok) {
-                    const detectedMood = data.mood || 'chill';
-                    moodWord.innerText = detectedMood.toUpperCase();
-                    moodBadge.style.backgroundColor = MOOD_COLORS[detectedMood] || '#1DB954';
-
-                    if (data.track) {
-                        currentTrackId = data.track.spotify_track_id;
-                        playerTitle.innerText = data.track.title;
-                        playerArtist.innerText = `by ${data.track.artist}`;
-
-                        if (data.track.spotify_track_id && spotifyFrame) {
-                            spotifyFrame.src = `https://open.spotify.com/embed/track/${data.track.spotify_track_id}?utm_source=generator&theme=0`;
-                        }
-                    } else {
-                        playerArtist.innerText = `Detected mood: ${detectedMood}`;
-                    }
-                } else {
-                    alert(data.error || "Failed to analyze face.");
-                }
-            } catch (err) {
-                console.error("Scan error:", err);
-                alert("Error communicating with face recognition server.");
-            } finally {
-                webcamContainer.classList.remove('scanning');
-                snapBtn.disabled = false;
-                snapBtn.innerText = "Scan My Mood";
-            }
-        });
-
-        // Handle Register Face ID
-        registerFaceBtn.addEventListener('click', async () => {
-            if (!video.srcObject) {
-                alert("Webcam is not active.");
-                return;
-            }
-
-            registerFaceBtn.disabled = true;
-            registerFaceBtn.innerText = "Registering...";
-
-            try {
-                const imageData = captureFrame();
-                const response = await fetch('/api/register-face', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ image: imageData })
-                });
-
-                const data = await response.json();
-                if (response.ok) {
-                    alert(data.message || "Face registered successfully!");
-                    registerFaceBtn.style.backgroundColor = "#1DB954";
-                    registerFaceBtn.innerText = "Face Registered ✓";
-                } else {
-                    alert(data.error || "Failed to register face.");
-                }
-            } catch (err) {
-                console.error("Face registration error:", err);
-                alert("Failed to register face.");
-            } finally {
-                if (registerFaceBtn.innerText !== "Face Registered ✓") {
-                    registerFaceBtn.disabled = false;
-                    registerFaceBtn.innerText = "Register Face ID";
-                }
-            }
-        });
-
-        // Handle API playback request if clicked
-        if (playTrackApiBtn) {
-            playTrackApiBtn.addEventListener('click', async () => {
-                if (!currentTrackId) {
-                    alert("Please scan your mood first to get a recommended track!");
-                    return;
-                }
-                try {
-                    const response = await fetch('/api/play-track', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ track_id: currentTrackId })
-                    });
-                    const resData = await response.json();
-                    if (response.ok) {
-                        alert("Playback initiated on your active Spotify device!");
-                    } else {
-                        alert(resData.error || "Could not play on active device. You can listen directly using the embedded Spotify player above!");
-                    }
-                } catch (err) {
-                    console.error("Playback error:", err);
-                    alert("Could not connect to Spotify playback service.");
-                }
-            });
-        }
-    });
-</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="https://sdk.scdn.co/spotify-player.js"></script>
 {% endblock %}

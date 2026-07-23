@@ -3,27 +3,208 @@
 {% block title %}{{ mood.capitalize() }} Playlist{% endblock %}
 
 {% block content %}
-<div class="playlist-wrapper" style="max-width: 600px; margin: 40px auto; text-align: center; background: #1c1c1c; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+<div class="playlist-wrapper"
+  style="max-width: 600px; margin: 40px auto; text-align: center; background: #1c1c1c; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
   <h1 style="color: #1DB954; margin-bottom: 10px;">{{ mood.capitalize() }} Mood Playlist 🎶</h1>
   <p style="color: #b3b3b3; margin-bottom: 25px;">Handpicked Spotify playlist for your current mood ({{ mood }}):</p>
 
   {% if playlist_id %}
-    <div class="spotify-embed-container" style="border-radius: 12px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
-      <iframe src="https://open.spotify.com/embed/playlist/{{ playlist_id }}?utm_source=generator&theme=0"
-              width="100%" height="380" frameborder="0" allowtransparency="true"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              loading="lazy" style="border-radius: 12px; border: 0;"></iframe>
+  <!-- Native Full Audio Player (Full HD Audio - No 30s Limit) -->
+  <div id="fullPlayerCard" style="background: #282828; padding: 22px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 6px 25px rgba(0,0,0,0.6);">
+    <div style="display: flex; align-items: center; gap: 16px; text-align: left; margin-bottom: 18px;">
+      <img id="playerCoverArt" src="https://via.placeholder.com/80?text=Spotify" style="width: 80px; height: 80px; border-radius: 10px; object-fit: cover; background: #181818; box-shadow: 0 4px 10px rgba(0,0,0,0.4);" alt="Cover Art">
+      <div style="flex: 1; overflow: hidden;">
+        <div id="playerTrackTitle" style="font-size: 1.15rem; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Full HD Spotify Player</div>
+        <div id="playerTrackArtist" style="font-size: 0.9rem; color: #b3b3b3; margin-top: 2px;">Click Start Full Playlist below</div>
+        <span style="font-size: 0.72rem; background: #1DB954; color: #000; padding: 3px 10px; border-radius: 12px; font-weight: bold; margin-top: 6px; display: inline-block;">🟢 Full Track Audio Stream</span>
+      </div>
     </div>
+
+    <!-- Seek Slider & Time Display -->
+    <div style="margin-bottom: 16px;">
+      <input type="range" id="seekSlider" min="0" max="100" value="0"
+        style="width: 100%; height: 6px; border-radius: 3px; accent-color: #1DB954; background: #404040; cursor: pointer; display: block; margin-bottom: 6px;">
+      <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #b3b3b3;">
+        <span id="playerCurrentTime">0:00</span>
+        <span id="playerTotalDuration">0:00</span>
+      </div>
+    </div>
+
+    <!-- Native Controls -->
+    <div style="display: flex; justify-content: center; align-items: center; gap: 20px;">
+      <button id="prevBtn" style="background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; padding: 5px 10px;">⏮</button>
+      <button id="playFullPlaylistBtn" style="padding: 12px 28px; font-size: 1rem; font-weight: bold; border-radius: 25px; background: #1DB954; color: #000; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(29,185,84,0.4); display: flex; align-items: center; gap: 8px;">
+        ▶ Start Full Playlist
+      </button>
+      <button id="nextBtn" style="background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; padding: 5px 10px;">⏭</button>
+    </div>
+  </div>
   {% elif playlist_url and playlist_url != '#' %}
-    <div style="margin-bottom: 20px;">
-      <a class="btn" href="{{ playlist_url }}" target="_blank" style="width: auto; padding: 12px 24px;">Open Playlist on Spotify</a>
-    </div>
+  <div style="margin-bottom: 20px;">
+    <a class="btn" href="{{ playlist_url }}" target="_blank" style="width: auto; padding: 12px 24px;">Open Playlist on Spotify</a>
+  </div>
   {% else %}
-    <p style="color: #ff5555;">No playlist found or Spotify is not connected.</p>
+  <p style="color: #ff5555;">No playlist found.</p>
   {% endif %}
 
   <div style="margin-top: 25px;">
-    <a href="{{ url_for('mood_buttons') }}" style="color: #1DB954; font-weight: bold; text-decoration: none; font-size: 1rem;">⬅ Back to Playlist Selector</a>
+    <a href="{{ url_for('mood_buttons') }}"
+      style="color: #1DB954; font-weight: bold; text-decoration: none; font-size: 1rem;">⬅ Back to Playlist Selector</a>
   </div>
 </div>
+
+{% if playlist_id %}
+<script>
+let playlistWebPlayerDeviceId = null;
+let activePlayerInstance = null;
+let currentDurationMs = 0;
+let isUserSeeking = false;
+
+function formatTime(ms) {
+    if (!ms || isNaN(ms)) return "0:00";
+    const totalSecs = Math.floor(ms / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+}
+
+window.onSpotifyWebPlaybackSDKReady = () => {
+    fetch('/api/spotify-token')
+        .then(res => res.json())
+        .then(data => {
+            if (!data.access_token) return;
+            const player = new Spotify.Player({
+                name: 'MOOD Playlist Player',
+                getOAuthToken: cb => { cb(data.access_token); },
+                volume: 0.85
+            });
+
+            activePlayerInstance = player;
+
+            player.addListener('ready', ({ device_id }) => {
+                console.log('Playlist Web Player Ready:', device_id);
+                playlistWebPlayerDeviceId = device_id;
+            });
+
+            player.addListener('player_state_changed', state => {
+                if (!state) return;
+                const track = state.track_window.current_track;
+                if (track) {
+                    document.getElementById('playerTrackTitle').innerText = track.name;
+                    document.getElementById('playerTrackArtist').innerText = track.artists.map(a => a.name).join(', ');
+                    if (track.album && track.album.images && track.album.images.length > 0) {
+                        document.getElementById('playerCoverArt').src = track.album.images[0].url;
+                    }
+                }
+                
+                currentDurationMs = state.duration;
+                document.getElementById('playerTotalDuration').innerText = formatTime(state.duration);
+
+                if (!isUserSeeking) {
+                    document.getElementById('playerCurrentTime').innerText = formatTime(state.position);
+                    if (state.duration > 0) {
+                        const percent = (state.position / state.duration) * 100;
+                        document.getElementById('seekSlider').value = percent;
+                    }
+                }
+
+                const playBtn = document.getElementById('playFullPlaylistBtn');
+                if (state.paused) {
+                    playBtn.innerHTML = '▶ Play';
+                } else {
+                    playBtn.innerHTML = '⏸ Pause';
+                }
+            });
+
+            player.connect();
+        })
+        .catch(err => console.log('Playlist SDK init error:', err));
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('playFullPlaylistBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const seekSlider = document.getElementById('seekSlider');
+
+    if (seekSlider) {
+        seekSlider.addEventListener('input', () => {
+            isUserSeeking = true;
+            const seekMs = (seekSlider.value / 100) * currentDurationMs;
+            document.getElementById('playerCurrentTime').innerText = formatTime(seekMs);
+        });
+
+        seekSlider.addEventListener('change', () => {
+            const seekMs = Math.floor((seekSlider.value / 100) * currentDurationMs);
+            if (activePlayerInstance) {
+                activePlayerInstance.seek(seekMs);
+            } else {
+                fetch('/api/player/seek', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ position_ms: seekMs, device_id: playlistWebPlayerDeviceId })
+                });
+            }
+            setTimeout(() => { isUserSeeking = false; }, 500);
+        });
+    }
+
+    if (btn) {
+        btn.addEventListener('click', async () => {
+            if (activePlayerInstance && btn.innerText.includes('Pause')) {
+                activePlayerInstance.pause();
+                return;
+            } else if (activePlayerInstance && btn.innerText.includes('Play') && !btn.innerText.includes('Start')) {
+                activePlayerInstance.resume();
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = "Loading Stream...";
+            try {
+                const payload = { playlist_id: "{{ playlist_id }}" };
+                if (playlistWebPlayerDeviceId) {
+                    payload.device_id = playlistWebPlayerDeviceId;
+                }
+                const response = await fetch('/api/play-playlist', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    alert(data.error || "Could not start full audio stream.");
+                }
+            } catch (err) {
+                console.error("Playback error:", err);
+                alert("Failed to connect to Spotify audio service.");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    }
+
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            fetch('/api/player/previous', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ device_id: playlistWebPlayerDeviceId })
+            });
+        });
+    }
+
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            fetch('/api/player/next', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ device_id: playlistWebPlayerDeviceId })
+            });
+        });
+    }
+});
+</script>
+<script src="https://sdk.scdn.co/spotify-player.js"></script>
+{% endif %}
 {% endblock %}

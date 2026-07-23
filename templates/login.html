@@ -1,38 +1,45 @@
 {% extends "index.html" %}
 
-{% block title %}MOOD Music Recommender - Login{% endblock %}
+{% block title %}MOODIFY - Login{% endblock %}
 
 {% block content %}
-    <div class="auth-container login-page">
-        <h2>MOOD Music Recommender Sign In</h2>
-        <form method="POST">
-            <input type="text" name="username" placeholder="Username" required>
-            <input type="password" name="password" placeholder="Password" required>
-            <button type="submit">Log In</button>
-        </form>
-        
-        <div style="margin-top: 15px;">
-            <button id="faceLoginBtn" type="button" style="background-color: #333; border: 1px solid #555; color: white;">👤 Sign In with Face ID</button>
-        </div>
+<div class="auth-container login-page">
+    <h2>MOODIFY - Sign In</h2>
+    <form method="POST">
+        <input type="text" name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button type="submit">Log In</button>
+    </form>
 
-        <div class="link-text">Don't have an account? <a href="{{ url_for('register') }}">Sign up</a></div>
+    <div style="margin-top: 15px;">
+        <button id="faceLoginBtn" type="button" style="background-color: #333; border: 1px solid #555; color: white;">👤
+            Sign In with Face ID</button>
     </div>
 
-    <!-- Face ID Login Modal -->
-    <div id="faceModal" style="display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center;">
-        <div style="background: #181818; padding: 25px; border-radius: 12px; max-width: 400px; text-align: center; border: 1px solid #333; position: relative;">
-            <h3 style="margin-top: 0; color: #1DB954;">Face ID Authentication</h3>
-            <div style="width: 100%; border-radius: 8px; overflow: hidden; margin-bottom: 15px; position: relative; background: #000;">
-                <video id="loginWebcam" autoplay playsinline style="width: 100%; display: block; transform: scaleX(-1);"></video>
-            </div>
-            <button id="captureFaceLoginBtn" type="button" style="background-color: #1DB954;">Scan & Log In</button>
-            <button id="closeFaceModalBtn" type="button" style="background-color: transparent; border: 1px solid #777; margin-top: 8px;">Cancel</button>
+    <div class="link-text">Forgot your password? <a href="{{ url_for('forgot_password') }}">Reset it</a></div>
+    <div class="link-text">Don't have an account? <a href="{{ url_for('register') }}">Sign up</a></div>
+</div>
+
+<!-- Face ID Login Modal -->
+<div id="faceModal"
+    style="display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center;">
+    <div
+        style="background: #181818; padding: 25px; border-radius: 12px; max-width: 400px; text-align: center; border: 1px solid #333; position: relative;">
+        <h3 style="margin-top: 0; color: #1DB954;">Face ID Authentication</h3>
+        <div
+            style="width: 100%; border-radius: 8px; overflow: hidden; margin-bottom: 15px; position: relative; background: #000;">
+            <video id="loginWebcam" autoplay playsinline
+                style="width: 100%; display: block; transform: scaleX(-1);"></video>
         </div>
+        <button id="captureFaceLoginBtn" type="button" style="background-color: #1DB954;">Scan & Log In</button>
+        <button id="closeFaceModalBtn" type="button"
+            style="background-color: transparent; border: 1px solid #777; margin-top: 8px;">Cancel</button>
     </div>
+</div>
 
-    <canvas id="loginCanvas" style="display: none;" width="640" height="480"></canvas>
+<canvas id="loginCanvas" style="display: none;" width="640" height="480"></canvas>
 
-    <script>
+<script>
     document.addEventListener('DOMContentLoaded', () => {
         const faceLoginBtn = document.getElementById('faceLoginBtn');
         const faceModal = document.getElementById('faceModal');
@@ -96,6 +103,5 @@
             }
         });
     });
-    </script>
+</script>
 {% endblock %}
-
