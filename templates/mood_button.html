@@ -1,0 +1,12 @@
+{% extends "index.html" %}
+{% block title %} Mood Playlists {% endblock %}
+
+{% block content %}
+<h1>Choose Your Mood Playlist 🎶</h1>
+  <button class="mood-button happy" onclick="window.location.href='/playlist/happy'">Happy 😊</button>
+  <button class="mood-button sad" onclick="window.location.href='/playlist/sad'">Sad 😢</button>
+  <button class="mood-button chill" onclick="window.location.href='/playlist/chill'">Chill 🌙</button>
+  <button class="mood-button energetic" onclick="window.location.href='/playlist/energetic'">Energetic ⚡</button>
+
+  <a href="{{ url_for('dashboard') }}">⬅ Back to Dashboard</a>
+{% endblock %}

@@ -1,0 +1,238 @@
+{% extends 'index.html' %}
+{% block title %}MOOD Music Recommender - Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-panel">
+    <header>
+        <h2 class="dashboard-title">MOOD Music Recommender Dashboard</h2>
+        <div>
+            <span class="dashboard-user">User: <b>{{ username }}</b></span>
+            <button id="registerFaceBtn"
+                style="width: auto; padding: 6px 14px; font-size: 0.85rem; border-radius: 20px; background-color: #333; margin-right: 10px; cursor: pointer; display: inline-block;">Register
+                Face ID</button>
+            <a href="{{ url_for('logout') }}" class="logout-btn">Log Out</a>
+        </div>
+    </header>
+    <div class="main-container">
+        <div class="card">
+            <h3 class="scanner-title">Face Scanner</h3>
+            <div class="webcam-container" id="webcamContainer">
+                <video id="webcam" autoplay playsinline muted></video>
+                <div class="scan-overlay">
+                    <div class="scan-line"></div>
+                </div>
+            </div>
+            <button id="snap">Scan My Mood</button>
+            <div class="mood-badge-wrap">
+                <div id="moodBadge" class="mood-badge">Detected Mood: <span id="moodWord">-</span></div>
+            </div>
+            <div class="choosemood" style="margin-top: 15px; text-align: center;">
+                <a href="{{ url_for('mood_buttons') }}" style="color: #ff5555; text-decoration: underline;">Or Choose
+                    Mood Manually</a>
+            </div>
+        </div>
+        <div class="card spotify-card">
+            <h3 class="scanner-title" style="margin-top:0; color:#1DB954; display:flex; align-items:center; gap:8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#1DB954">
+                    <path
+                        d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.48.66.3.1021zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141 4.38-1.38 9.841-.72 13.561 1.56.36.24.54.84.18 1.261zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.18-1.2-.18-1.38-.72-.18-.6.18-1.2.72-1.38 4.26-1.26 11.28-1.02 15.72 1.62.54.3.72 1.02.42 1.56-.3.54-1.02.72-1.56.42z" />
+                </svg>
+                Spotify Player
+            </h3>
+
+            <div id="spotifyEmbedWrapper" class="spotify-embed-wrapper"
+                style="border-radius: 12px; overflow: hidden; background: #282828; margin-bottom: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); min-height: 152px;">
+                <iframe id="spotifyFrame"
+                    src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0"
+                    width="100%" height="152" frameborder="0" allowtransparency="true"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"
+                    style="border-radius: 12px; border: 0; display: block;"></iframe>
+            </div>
+
+            <div class="track-info" style="margin-top: 10px;">
+                <p class="track-title" id="playerTitle" style="font-size: 1.1rem; color: #fff; margin-bottom: 4px;">
+                    Recommended Track</p>
+                <p class="track-artist" id="playerArtist"
+                    style="font-size: 0.85rem; color: #b3b3b3; margin-bottom: 12px;">Scan your face to load a
+                    personalized track</p>
+            </div>
+
+            <div class="controls"
+                style="margin-top: 15px; display: flex; justify-content: space-around; align-items: center;">
+                <button id="playTrackApiBtn" class="btn"
+                    style="padding: 10px 18px; font-size: 0.9rem; border-radius: 20px; background: #1DB954;">
+                    ▶ Play on Spotify Device
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<canvas id="canvas" class="hidden-canvas" width="640" height="480"></canvas>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        const snapBtn = document.getElementById('snap');
+        const registerFaceBtn = document.getElementById('registerFaceBtn');
+        const moodBadge = document.getElementById('moodBadge');
+        const moodWord = document.getElementById('moodWord');
+        const webcamContainer = document.getElementById('webcamContainer');
+        const playerTitle = document.getElementById('playerTitle');
+        const playerArtist = document.getElementById('playerArtist');
+        const spotifyFrame = document.getElementById('spotifyFrame');
+        const playTrackApiBtn = document.getElementById('playTrackApiBtn');
+
+        let currentTrackId = null;
+
+        const MOOD_COLORS = {
+            happy: '#ffb703',
+            energetic: '#fb8500',
+            sad: '#2a9d8f',
+            chill: '#1DB954'
+        };
+
+        // Initialize WebRTC Webcam
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            const constraints = {
+                video: {
+                    facingMode: 'user',
+                    width: { ideal: 640 },
+                    height: { ideal: 480 }
+                }
+            };
+            navigator.mediaDevices.getUserMedia(constraints)
+                .then(stream => {
+                    video.srcObject = stream;
+                })
+                .catch(err => {
+                    console.error("Webcam error:", err);
+                    webcamContainer.innerHTML = '<div class="webcam-error" style="padding: 15px; color: #ff5555; text-align: center;">Camera access denied or unavailable.<br><small>Note: Mobile browsers block camera access on HTTP IP addresses.</small></div>';
+                });
+        } else {
+            webcamContainer.innerHTML = '<div class="webcam-error" style="padding: 15px; color: #ff5555; text-align: center;">Camera access requires a Secure Context (HTTPS) on mobile devices.<br><small>Mobile browsers disable camera access on non-localhost HTTP addresses.</small></div>';
+        }
+
+        function captureFrame() {
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL('image/jpeg', 0.85);
+        }
+
+        // Handle Mood Scanning
+        snapBtn.addEventListener('click', async () => {
+            if (!video.srcObject) {
+                alert("Webcam is not active.");
+                return;
+            }
+
+            webcamContainer.classList.add('scanning');
+            snapBtn.disabled = true;
+            snapBtn.innerText = "Analyzing Face...";
+
+            try {
+                const imageData = captureFrame();
+                const response = await fetch('/api/detect-mood', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: imageData })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    const detectedMood = data.mood || 'chill';
+                    moodWord.innerText = detectedMood.toUpperCase();
+                    moodBadge.style.backgroundColor = MOOD_COLORS[detectedMood] || '#1DB954';
+
+                    if (data.track) {
+                        currentTrackId = data.track.spotify_track_id;
+                        playerTitle.innerText = data.track.title;
+                        playerArtist.innerText = `by ${data.track.artist}`;
+
+                        if (data.track.spotify_track_id && spotifyFrame) {
+                            spotifyFrame.src = `https://open.spotify.com/embed/track/${data.track.spotify_track_id}?utm_source=generator&theme=0`;
+                        }
+                    } else {
+                        playerArtist.innerText = `Detected mood: ${detectedMood}`;
+                    }
+                } else {
+                    alert(data.error || "Failed to analyze face.");
+                }
+            } catch (err) {
+                console.error("Scan error:", err);
+                alert("Error communicating with face recognition server.");
+            } finally {
+                webcamContainer.classList.remove('scanning');
+                snapBtn.disabled = false;
+                snapBtn.innerText = "Scan My Mood";
+            }
+        });
+
+        // Handle Register Face ID
+        registerFaceBtn.addEventListener('click', async () => {
+            if (!video.srcObject) {
+                alert("Webcam is not active.");
+                return;
+            }
+
+            registerFaceBtn.disabled = true;
+            registerFaceBtn.innerText = "Registering...";
+
+            try {
+                const imageData = captureFrame();
+                const response = await fetch('/api/register-face', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: imageData })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    alert(data.message || "Face registered successfully!");
+                    registerFaceBtn.style.backgroundColor = "#1DB954";
+                    registerFaceBtn.innerText = "Face Registered ✓";
+                } else {
+                    alert(data.error || "Failed to register face.");
+                }
+            } catch (err) {
+                console.error("Face registration error:", err);
+                alert("Failed to register face.");
+            } finally {
+                if (registerFaceBtn.innerText !== "Face Registered ✓") {
+                    registerFaceBtn.disabled = false;
+                    registerFaceBtn.innerText = "Register Face ID";
+                }
+            }
+        });
+
+        // Handle API playback request if clicked
+        if (playTrackApiBtn) {
+            playTrackApiBtn.addEventListener('click', async () => {
+                if (!currentTrackId) {
+                    alert("Please scan your mood first to get a recommended track!");
+                    return;
+                }
+                try {
+                    const response = await fetch('/api/play-track', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ track_id: currentTrackId })
+                    });
+                    const resData = await response.json();
+                    if (response.ok) {
+                        alert("Playback initiated on your active Spotify device!");
+                    } else {
+                        alert(resData.error || "Could not play on active device. You can listen directly using the embedded Spotify player above!");
+                    }
+                } catch (err) {
+                    console.error("Playback error:", err);
+                    alert("Could not connect to Spotify playback service.");
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

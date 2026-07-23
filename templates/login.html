@@ -1,0 +1,101 @@
+{% extends "index.html" %}
+
+{% block title %}MOOD Music Recommender - Login{% endblock %}
+
+{% block content %}
+    <div class="auth-container login-page">
+        <h2>MOOD Music Recommender Sign In</h2>
+        <form method="POST">
+            <input type="text" name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
+            <button type="submit">Log In</button>
+        </form>
+        
+        <div style="margin-top: 15px;">
+            <button id="faceLoginBtn" type="button" style="background-color: #333; border: 1px solid #555; color: white;">👤 Sign In with Face ID</button>
+        </div>
+
+        <div class="link-text">Don't have an account? <a href="{{ url_for('register') }}">Sign up</a></div>
+    </div>
+
+    <!-- Face ID Login Modal -->
+    <div id="faceModal" style="display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center;">
+        <div style="background: #181818; padding: 25px; border-radius: 12px; max-width: 400px; text-align: center; border: 1px solid #333; position: relative;">
+            <h3 style="margin-top: 0; color: #1DB954;">Face ID Authentication</h3>
+            <div style="width: 100%; border-radius: 8px; overflow: hidden; margin-bottom: 15px; position: relative; background: #000;">
+                <video id="loginWebcam" autoplay playsinline style="width: 100%; display: block; transform: scaleX(-1);"></video>
+            </div>
+            <button id="captureFaceLoginBtn" type="button" style="background-color: #1DB954;">Scan & Log In</button>
+            <button id="closeFaceModalBtn" type="button" style="background-color: transparent; border: 1px solid #777; margin-top: 8px;">Cancel</button>
+        </div>
+    </div>
+
+    <canvas id="loginCanvas" style="display: none;" width="640" height="480"></canvas>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const faceLoginBtn = document.getElementById('faceLoginBtn');
+        const faceModal = document.getElementById('faceModal');
+        const closeFaceModalBtn = document.getElementById('closeFaceModalBtn');
+        const captureFaceLoginBtn = document.getElementById('captureFaceLoginBtn');
+        const loginWebcam = document.getElementById('loginWebcam');
+        const loginCanvas = document.getElementById('loginCanvas');
+
+        let mediaStream = null;
+
+        faceLoginBtn.addEventListener('click', async () => {
+            faceModal.style.display = 'flex';
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+                loginWebcam.srcObject = mediaStream;
+            } catch (err) {
+                console.error("Camera access failed:", err);
+                alert("Unable to access camera for Face ID login.");
+                faceModal.style.display = 'none';
+            }
+        });
+
+        closeFaceModalBtn.addEventListener('click', () => {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+            faceModal.style.display = 'none';
+        });
+
+        captureFaceLoginBtn.addEventListener('click', async () => {
+            captureFaceLoginBtn.disabled = true;
+            captureFaceLoginBtn.innerText = "Verifying Face...";
+
+            const ctx = loginCanvas.getContext('2d');
+            loginCanvas.width = loginWebcam.videoWidth || 640;
+            loginCanvas.height = loginWebcam.videoHeight || 480;
+            ctx.drawImage(loginWebcam, 0, 0, loginCanvas.width, loginCanvas.height);
+            const imageData = loginCanvas.toDataURL('image/jpeg', 0.85);
+
+            try {
+                const response = await fetch('/api/face-login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: imageData })
+                });
+
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    alert(`Welcome back, ${data.full_name || data.username}!`);
+                    if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+                    window.location.href = '/dashboard';
+                } else {
+                    alert(data.error || "Face not recognized.");
+                }
+            } catch (err) {
+                console.error("Face login error:", err);
+                alert("Error verifying face.");
+            } finally {
+                captureFaceLoginBtn.disabled = false;
+                captureFaceLoginBtn.innerText = "Scan & Log In";
+            }
+        });
+    });
+    </script>
+{% endblock %}
+

@@ -1,0 +1,29 @@
+{% extends "index.html" %}
+
+{% block title %}{{ mood.capitalize() }} Playlist{% endblock %}
+
+{% block content %}
+<div class="playlist-wrapper" style="max-width: 600px; margin: 40px auto; text-align: center; background: #1c1c1c; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+  <h1 style="color: #1DB954; margin-bottom: 10px;">{{ mood.capitalize() }} Mood Playlist 🎶</h1>
+  <p style="color: #b3b3b3; margin-bottom: 25px;">Handpicked Spotify playlist for your current mood ({{ mood }}):</p>
+
+  {% if playlist_id %}
+    <div class="spotify-embed-container" style="border-radius: 12px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
+      <iframe src="https://open.spotify.com/embed/playlist/{{ playlist_id }}?utm_source=generator&theme=0"
+              width="100%" height="380" frameborder="0" allowtransparency="true"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy" style="border-radius: 12px; border: 0;"></iframe>
+    </div>
+  {% elif playlist_url and playlist_url != '#' %}
+    <div style="margin-bottom: 20px;">
+      <a class="btn" href="{{ playlist_url }}" target="_blank" style="width: auto; padding: 12px 24px;">Open Playlist on Spotify</a>
+    </div>
+  {% else %}
+    <p style="color: #ff5555;">No playlist found or Spotify is not connected.</p>
+  {% endif %}
+
+  <div style="margin-top: 25px;">
+    <a href="{{ url_for('mood_buttons') }}" style="color: #1DB954; font-weight: bold; text-decoration: none; font-size: 1rem;">⬅ Back to Playlist Selector</a>
+  </div>
+</div>
+{% endblock %}
