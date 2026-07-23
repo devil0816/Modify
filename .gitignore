@@ -1,0 +1,31 @@
+# Environment & Secrets (DO NOT COMMIT)
+.env
+.env.*
+
+# Python Virtual Environments
+env/
+venv/
+.venv/
+ENV/
+
+# Python Cache & Bytecode
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Database & Flask Instance Data
+instance/
+*.db
+*.sqlite3
+
+# Spotify Token & Runtime Caches
+.cache
+.spotify_cache
+
+# IDE & System Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
